@@ -1,0 +1,148 @@
+<!doctype html><html lang="ru"><head>
+    <meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+    <title>Асхана</title>
+    <style>
+        body {
+            font-family: "Segoe UI", Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: #f9fafb;
+            color: #333;
+        }
+        h1 { margin-bottom: 20px; }
+        section {
+            background: #fff;
+            border: 1px solid #e5e7eb;
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+        h2 {
+            margin-top: 0;
+            margin-bottom: 12px;
+            font-size: 18px;
+            color: #111827;
+        }
+        .row { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+        input, select {
+            padding: 8px 10px;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            outline: none;
+        }
+        input:focus, select:focus { border-color: #2563eb; }
+        button {
+            padding: 8px 16px;
+            background: #2563eb;
+            border: none;
+            border-radius: 6px;
+            color: #fff;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background .2s;
+        }
+        button:hover { background: #1e40af; }
+        .pill {
+            background: #f3f4f6;
+            padding: 6px 10px;
+            border-radius: 999px;
+            margin: 4px;
+            display: inline-block;
+            font-size: 14px;
+        }
+        table {
+            border-collapse: collapse;
+            width: 100%;
+            margin-top: 10px;
+            font-size: 14px;
+        }
+        th, td {
+            border: 1px solid #e5e7eb;
+            padding: 8px;
+            text-align: left;
+        }
+        th {
+            background: #f9fafb;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+<h1>Асхананың тапсырыс жүйесі</h1>
+
+<section>
+    <h2>Меню</h2>
+    <div class="row">
+        <input id="miName" placeholder="Атауы"/>
+        <input id="miPrice" type="number" step="0.01" placeholder="Бағасы"/>
+        <button onclick="addMenuItem()">Қосу</button>
+    </div>
+    <div id="menuList"></div>
+</section>
+
+<section>
+    <h2>Клиент</h2>
+    <div class="row">
+        <input id="cName" placeholder="Аты"/>
+        <input id="cPhone" placeholder="Телефон"/>
+        <button onclick="addCustomer()">Қосу</button>
+    </div>
+    <div id="customerList"></div>
+</section>
+
+<section>
+    <h2>Заказ</h2>
+    <div class="row">
+        <select id="orderCustomer"></select>
+        <select id="orderMenu" multiple size="5" style="min-width:220px;"></select>
+        <button onclick="createOrder()">Оформить</button>
+    </div>
+    <div id="orders"></div>
+</section>
+
+<script>
+    const API = '';
+
+    async function json(url, opts){ const r = await fetch(url, opts); if(!r.ok) throw new Error(await r.text()); return r.json(); }
+
+    async function addMenuItem(){
+        const name = miName.value.trim(); const price = parseFloat(miPrice.value);
+        if(!name || isNaN(price)) return alert('Имя и цена, элементарно.');
+        await json('/menuitems',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,price})});
+        miName.value=''; miPrice.value=''; loadAll();
+    }
+    async function addCustomer(){
+        const name = cName.value.trim(); const phoneNumber = cPhone.value.trim();
+        if(!name || !phoneNumber) return alert('Имя и телефон, не усложняй.');
+        await json('/customers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,phoneNumber})});
+        cName.value=''; cPhone.value=''; loadAll();
+    }
+    async function createOrder(){
+        const customerId = parseInt(orderCustomer.value);
+        const menuItemIds = Array.from(orderMenu.selectedOptions).map(o=>parseInt(o.value));
+        if(!customerId || menuItemIds.length===0) return alert('Выбери клиента и блюда.');
+        await json('/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({customerId,menuItemIds})});
+        loadOrders();
+    }
+    async function loadMenu(){
+        const data = await json('/menuitems');
+        menuList.innerHTML = data.map(m=>`<span class="pill">#${m.id} ${m.name} — ${m.price}</span>`).join('');
+        orderMenu.innerHTML = data.map(m=>`<option value="${m.id}">${m.name} (${m.price})</option>`).join('');
+    }
+    async function loadCustomers(){
+        const data = await json('/customers');
+        customerList.innerHTML = data.map(c=>`<span class="pill">#${c.id} ${c.name} — ${c.phoneNumber}</span>`).join('');
+        orderCustomer.innerHTML = data.map(c=>`<option value="${c.id}">${c.name} (${c.phoneNumber})</option>`).join('');
+    }
+    async function loadOrders(){
+        const data = await json('/orders');
+        orders.innerHTML = `<table><thead><tr><th>ID</th><th>Client</th><th>Items</th><th>Total</th><th>Created</th></tr></thead><tbody>${
+            data.map(o=>`<tr><td>${o.id}</td><td>${o.customerId}</td><td>${o.menuItemIds.join(', ')}</td><td>${o.totalPrice}</td><td>${o.createdAt}</td></tr>`).join('')
+        }</tbody></table>`;
+    }
+    async function loadAll(){ await loadMenu(); await loadCustomers(); await loadOrders(); }
+    loadAll();
+</script>
+</body>
+</html>
